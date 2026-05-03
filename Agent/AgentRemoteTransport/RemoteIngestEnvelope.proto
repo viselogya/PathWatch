@@ -1,0 +1,12 @@
+syntax = "proto3";
+
+import "FileSystemHookProtocol.proto";
+
+package agent.transport;
+
+message RemoteIngestEnvelope
+{
+    string agent_instance_id = 1;
+    FileSystemHook.FileSystemHookProtocol file_system_event = 2;
+    string process_executable_name = 3;
+}

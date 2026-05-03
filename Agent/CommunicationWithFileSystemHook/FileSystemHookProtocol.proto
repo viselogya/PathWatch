@@ -1,0 +1,23 @@
+syntax = "proto3";
+
+package FileSystemHook;
+
+message ProcessInfo
+{
+    int32 pid = 1;
+    string path = 2;
+    int32 architecture = 3;
+}
+
+message FileSystemHookProtocol
+{
+    ProcessInfo process_info = 1;
+    string file_path = 2;
+    int32 operation_type = 3;
+    uint32 desired_access = 4;
+    uint32 share_mode = 5;
+    uint32 creation_disposition = 6;
+    uint32 flags_and_attributes = 7;
+    uint32 bytes_to_write = 8;
+    uint64 file_offset = 9;
+}

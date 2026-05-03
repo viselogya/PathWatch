@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "agent_instance_id": "",
+  "logging": {
+    "agent_log_file": "logs/agent_log.txt",
+    "fs_activity_log_file": "logs/fs_activity.log"
+  },
+  "injection": {
+    "hook_dll": "D:\\PathToDll\\FileSystemHook.dll"
+  },
+  "remote_ingest": {
+    "enabled": true,
+    "host": "127.0.0.1",
+    "port": 8080,
+    "path": "/api/v1/fs-events",
+    "connection_timeout_sec": 3,
+    "read_timeout_sec": 3
+  },
+  "policy": {
+    "enabled": true,
+    "host": "127.0.0.1",
+    "port": 8080,
+    "path": "/api/v1/policy",
+    "poll_interval_sec": 10,
+    "stale_behavior": "keep_last",
+    "connection_timeout_sec": 3,
+    "read_timeout_sec": 3
+  }
+}

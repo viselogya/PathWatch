@@ -1,0 +1,135 @@
+.event-table-wrap {
+  overflow-x: auto;
+  padding: 0 1rem 1rem;
+}
+
+.event-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  table-layout: fixed;
+}
+
+/* --- header --- */
+.event-table th {
+  position: relative;
+  text-align: left;
+  padding: 0.6rem 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+  border-bottom: 2px solid var(--border);
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  z-index: 1;
+  user-select: none;
+}
+
+.th-label {
+  pointer-events: none;
+}
+
+.th-detail {
+  width: 40px;
+  min-width: 40px;
+}
+
+/* --- resize handle --- */
+.resize-handle {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 5px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.resize-handle:hover,
+.resize-handle:active {
+  background: var(--accent);
+  opacity: 0.5;
+}
+
+/* --- cells --- */
+.event-table td {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.event-table tbody tr {
+  cursor: default;
+}
+
+.event-table tbody tr:hover {
+  background: var(--row-hover);
+}
+
+.cell-time {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}
+
+.cell-mono {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+}
+
+.cell-ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cell-pid {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.cell-detail-btn {
+  text-align: center;
+  padding: 0 !important;
+}
+
+.detail-btn {
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.detail-btn:hover {
+  color: var(--accent);
+  background: var(--accent-alpha);
+}
+
+/* --- badges --- */
+.badge {
+  display: inline-block;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.badge-create {
+  background: var(--badge-create-bg);
+  color: var(--badge-create-fg);
+}
+
+.badge-write {
+  background: var(--badge-write-bg);
+  color: var(--badge-write-fg);
+}
