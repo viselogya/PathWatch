@@ -10,8 +10,6 @@
 #include "RemoteIngestConfig.hpp"
 #include "RemoteIngestSerialization.hpp"
 
-#include <httplib.h>
-
 namespace agent::remote {
 
 struct HttpIngestClient::Impl

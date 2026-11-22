@@ -1,55 +1,37 @@
-/**
- * @file dllmain.cpp
- * @brief Отложенная инициализация хуков в отдельном потоке после DLL_PROCESS_ATTACH.
- * @project FileSystemHook
- */
-
 #include "pch.h"
 #include "FileSysytemHooks.h"
 
-static HANDLE g_initThread = nullptr;
+namespace {
 
-static DWORD WINAPI DeferredInit(LPVOID /*param*/)
+DWORD WINAPI DeferredInit(LPVOID module)
 {
-	InstallHooks();
-
-	return 0;
+    HMODULE pinned = nullptr;
+    if (!::GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
+        static_cast<LPCWSTR>(module), &pinned))
+    {
+        return 1;
+    }
+    try
+    {
+        InstallHooks();
+    }
+    catch (...)
+    {
+        ::OutputDebugStringA("[FileSystemHook] Initialization failed\n");
+    }
+    return 0;
 }
 
-BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID /*lpReserved*/)
+} // namespace
+
+BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID)
 {
-	switch (ul_reason_for_call)
-	{
-	case DLL_PROCESS_ATTACH:
-	{
-		::DisableThreadLibraryCalls(hModule);
-
-		g_initThread = ::CreateThread(nullptr, 0, DeferredInit, nullptr, 0, nullptr);
-
-		break;
-	}
-
-	case DLL_THREAD_ATTACH:
-
-		break;
-
-	case DLL_THREAD_DETACH:
-
-		break;
-
-	case DLL_PROCESS_DETACH:
-
-		if (g_initThread != nullptr)
-		{
-			::WaitForSingleObject(g_initThread, INFINITE);
-			::CloseHandle(g_initThread);
-			g_initThread = nullptr;
-		}
-
-		UninstallHooks();
-
-		break;
-	}
-
-	return TRUE;
+    if (reason == DLL_PROCESS_ATTACH)
+    {
+        ::DisableThreadLibraryCalls(module);
+        const HANDLE thread = ::CreateThread(nullptr, 0, DeferredInit, module, 0, nullptr);
+        if (thread)
+            ::CloseHandle(thread);
+    }
+    return TRUE;
 }

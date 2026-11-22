@@ -93,6 +93,12 @@ void CommunicationWithFileSystemHook::ConnectionHandler(std::shared_ptr<PipeConn
 		data.flagsAndAttributes = fileSystemHookProtocol.flags_and_attributes();
 		data.bytesToWrite = fileSystemHookProtocol.bytes_to_write();
 		data.fileOffset = fileSystemHookProtocol.file_offset();
+		if (fileSystemHookProtocol.has_copy_block())
+		{
+			const auto& block = fileSystemHookProtocol.copy_block();
+			data.copyBlock = CopyBlockInfo{ipc::pathutf8::Utf8ToPath(block.destination_path()),
+				block.rule_id(), block.rule_name(), block.policy_revision(), block.attempted_at_unix_ms()};
+		}
 
 		try
 		{

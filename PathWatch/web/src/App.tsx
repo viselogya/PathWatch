@@ -6,6 +6,7 @@ import { EventDetailModal } from "./components/EventDetailModal";
 import { EmptyState } from "./components/EmptyState";
 import { Pagination } from "./components/Pagination";
 import { PolicyModal } from "./components/PolicyModal";
+import { CopyRulesModal } from "./components/CopyRulesModal";
 import type { FileEvent } from "./types";
 import { PAGE_SIZE } from "./types";
 import "./App.css";
@@ -21,6 +22,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [detailEvent, setDetailEvent] = useState<FileEvent | null>(null);
   const [policyOpen, setPolicyOpen] = useState(false);
+  const [copyRulesOpen, setCopyRulesOpen] = useState(false);
   const timer = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
 
   const refresh = useCallback(async () => {
@@ -69,6 +71,9 @@ export default function App() {
             onClick={() => setPolicyOpen(true)}
           >
             Monitoring targets
+          </button>
+          <button type="button" className="header-link-btn" onClick={() => setCopyRulesOpen(true)}>
+            Правила копирования
           </button>
           <span className="event-count">
             {total === 0
@@ -122,6 +127,7 @@ export default function App() {
       )}
 
       {policyOpen && <PolicyModal onClose={() => setPolicyOpen(false)} />}
+      {copyRulesOpen && <CopyRulesModal onClose={() => setCopyRulesOpen(false)} />}
     </div>
   );
 }

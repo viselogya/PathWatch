@@ -8,9 +8,6 @@
 #include "PipeServer.h"
 #include "PipeConnection.h"
 
-#include <cstdio>
-#include <sddl.h>
-
 namespace ipc::transport {
 
 PipeServer::PipeServer(const std::string& pipeName, ConnectionHandler handler)

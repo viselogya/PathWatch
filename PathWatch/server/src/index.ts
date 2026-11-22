@@ -5,11 +5,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import protobuf from "protobufjs";
 import { pushEvent, getEventsPage, getSources, type StoredEvent } from "./eventStore.js";
-import { getPolicy, setTargetProcesses } from "./policyStore.js";
+import { getPolicy, PolicyError, setCopyRules, setTargetProcesses } from "./policyStore.js";
+import { getPolicyStatus, reportPolicyStatus } from "./policyStatus.js";
 
 const webDist = fileURLToPath(new URL("../../web/dist", import.meta.url));
 
-const OPERATION_NAMES: Record<number, string> = { 0: "Create", 1: "Write" };
+const OPERATION_NAMES: Record<number, string> = { 0: "Create", 1: "Write", 2: "CopyBlocked" };
 const ARCH_NAMES: Record<number, string> = { 0: "Unknown", 1: "x86", 2: "x64" };
 
 async function loadProto() {
@@ -69,6 +70,13 @@ async function main() {
           flagsAndAttributes: ev.flagsAndAttributes ?? 0,
           bytesToWrite: ev.bytesToWrite ?? 0,
           fileOffset: String(ev.fileOffset ?? "0"),
+          copyBlock: opType === 2 && ev.copyBlock ? {
+            destinationPath: String(ev.copyBlock.destinationPath),
+            ruleId: String(ev.copyBlock.ruleId),
+            ruleName: String(ev.copyBlock.ruleName),
+            policyRevision: String(ev.copyBlock.policyRevision),
+            attemptedAt: new Date(Number(ev.copyBlock.attemptedAtUnixMs)).toISOString(),
+          } : undefined,
         };
 
         pushEvent(stored);
@@ -111,28 +119,34 @@ async function main() {
     res.json(getPolicy());
   });
 
-  app.put("/api/v1/policy", (req, res) => {
-    const body = req.body;
-    if (!body || typeof body !== "object") {
-      res.status(400).json({ error: "Expected JSON object" });
+  app.put("/api/v1/policy", (req, res, next) => {
+    try {
+      res.json(setTargetProcesses(req.body?.target_processes));
+    } catch (error) {
+      if (error instanceof PolicyError) res.status(error.status).json({ error: error.message });
+      else next(error);
+    }
+  });
+
+  app.put("/api/v1/copy-rules", (req, res, next) => {
+    try {
+      res.json(setCopyRules(req.body?.copy_rules, req.body?.expected_revision));
+    } catch (error) {
+      if (error instanceof PolicyError) res.status(error.status).json({ error: error.message });
+      else next(error);
+    }
+  });
+
+  app.get("/api/v1/policy-status", (_req, res) => {
+    res.set("Cache-Control", "no-store").json(getPolicyStatus());
+  });
+
+  app.post("/api/v1/policy-status", (req, res) => {
+    if (!reportPolicyStatus(req.body)) {
+      res.status(400).json({ error: "Invalid policy status" });
       return;
     }
-    const tp = (body as { target_processes?: unknown }).target_processes;
-    if (!Array.isArray(tp)) {
-      res
-        .status(400)
-        .json({ error: "target_processes must be an array of strings" });
-      return;
-    }
-    const names = tp.filter((x): x is string => typeof x === "string");
-    const policy = setTargetProcesses(names);
-    console.log(
-      "Policy updated: revision",
-      policy.revision,
-      "targets:",
-      policy.target_processes.length
-    );
-    res.json(policy);
+    res.sendStatus(204);
   });
 
   if (!fs.existsSync(path.join(webDist, "index.html"))) {

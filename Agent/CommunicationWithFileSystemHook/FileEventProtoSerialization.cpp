@@ -51,6 +51,15 @@ std::string SerializeFileOperationToProtoBytes(const FileOperationStruct& op)
 	msg.set_flags_and_attributes(op.flagsAndAttributes);
 	msg.set_bytes_to_write(op.bytesToWrite);
 	msg.set_file_offset(op.fileOffset);
+	if (op.copyBlock)
+	{
+		auto* block = msg.mutable_copy_block();
+		block->set_destination_path(pathutf8::PathToUtf8(op.copyBlock->destination));
+		block->set_rule_id(op.copyBlock->ruleId);
+		block->set_rule_name(op.copyBlock->ruleName);
+		block->set_policy_revision(op.copyBlock->policyRevision);
+		block->set_attempted_at_unix_ms(op.copyBlock->attemptedAtUnixMs);
+	}
 
 	return msg.SerializeAsString();
 }

@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "proto": "pbjs -t static-module -w es6 -o src/generated/proto.js proto/RemoteIngestEnvelope.proto proto/FileSystemHookProtocol.proto -p proto && pbts -o src/generated/proto.d.ts src/generated/proto.js",
+    "proto": "node -e \"require('node:fs').mkdirSync('src/generated', { recursive: true })\" && pbjs -t static-module -w es6 -o src/generated/proto.js proto/RemoteIngestEnvelope.proto proto/FileSystemHookProtocol.proto -p proto && pbts -o src/generated/proto.d.ts src/generated/proto.js",
     "build": "npm run proto && tsc",
     "start": "node dist/index.js",
     "dev": "npm run proto && tsx watch src/index.ts"

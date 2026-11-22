@@ -32,6 +32,7 @@ public:
 	RemotePolicyClient& operator=(const RemotePolicyClient&) = delete;
 
 	std::unique_ptr<const agent::policy::MonitoringPolicySnapshot> FetchPolicy() noexcept;
+	void ReportStatus(std::string_view json) noexcept;
 
 private:
 

@@ -12,8 +12,6 @@
 #include "../CommunicationWithFileSystemHook/PathUtf8.hpp"
 #include "RemoteIngestEnvelope.pb.h"
 
-#include <filesystem>
-
 namespace agent::remote {
 
 std::string SerializeRemoteIngestEnvelope(const FileOperationStruct& op, std::string_view agentInstanceId)

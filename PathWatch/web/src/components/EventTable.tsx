@@ -135,11 +135,11 @@ export function EventTable({ events, onShowDetail }: Props) {
         <tbody>
           {events.map((ev) => (
             <tr key={ev.id} onDoubleClick={() => onShowDetail(ev)}>
-              <td className="cell-time">{formatTime(ev.receivedAt)}</td>
+              <td className="cell-time">{formatTime(ev.copyBlock?.attemptedAt ?? ev.receivedAt)}</td>
               <td className="cell-mono cell-ellipsis">{ev.agentInstanceId}</td>
               <td>
                 <span className={`badge badge-${ev.operationName.toLowerCase()}`}>
-                  {ev.operationName}
+                  {ev.copyBlock ? "Заблокировано" : ev.operationName}
                 </span>
               </td>
               <td className="cell-mono cell-ellipsis">{ev.processName}</td>

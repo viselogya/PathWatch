@@ -39,6 +39,9 @@ const char* OperationTypeName(FileOpeationType t)
 
 		return "Write";
 
+	case FileOpeationType::CopyBlocked:
+		return "CopyBlocked";
+
 	default:
 
 		return "Unknown";
@@ -102,7 +105,8 @@ Agent::Agent(const AgentConfig& config)
 		*m_impl->m_policyClient,
 		*m_impl->m_processInjectionCoordinator,
 		*m_impl->m_hookPolicyBroadcaster,
-		m_impl->m_config.policy);
+		m_impl->m_config.policy,
+		m_impl->m_config.agentInstanceId);
 }
 
 Agent::~Agent()
@@ -150,6 +154,15 @@ void Agent::DataReceivedProcessing(FileOperationStruct& fileOperationStruct)
 		block << "flags_and_attributes: " << fileOperationStruct.flagsAndAttributes << '\n';
 		block << "bytes_to_write: " << fileOperationStruct.bytesToWrite << '\n';
 		block << "file_offset: " << fileOperationStruct.fileOffset << '\n';
+		if (fileOperationStruct.copyBlock)
+		{
+			const auto& copy = *fileOperationStruct.copyBlock;
+			block << "destination_path: " << ipc::pathutf8::PathToUtf8(copy.destination) << '\n';
+			block << "rule_id: " << copy.ruleId << '\n';
+			block << "rule_name: " << copy.ruleName << '\n';
+			block << "policy_revision: " << copy.policyRevision << '\n';
+			block << "attempted_at_unix_ms: " << copy.attemptedAtUnixMs << '\n';
+		}
 		block << '\n';
 
 		{

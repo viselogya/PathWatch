@@ -16,6 +16,13 @@ export interface StoredEvent {
   flagsAndAttributes: number;
   bytesToWrite: number;
   fileOffset: string;
+  copyBlock?: {
+    destinationPath: string;
+    ruleId: string;
+    ruleName: string;
+    policyRevision: string;
+    attemptedAt: string;
+  };
 }
 
 const MAX_EVENTS = 10_000;

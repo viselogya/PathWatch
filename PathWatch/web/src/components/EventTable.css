@@ -129,6 +129,11 @@
   color: var(--badge-create-fg);
 }
 
+.badge-copyblocked {
+  background: rgba(248, 113, 113, 0.15);
+  color: #f87171;
+}
+
 .badge-write {
   background: var(--badge-write-bg);
   color: var(--badge-write-fg);

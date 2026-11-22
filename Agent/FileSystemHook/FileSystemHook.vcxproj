@@ -160,11 +160,13 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="CopyControl.hpp" />
     <ClInclude Include="FileSysytemHooks.h" />
     <ClInclude Include="HooksDefs.hpp" />
     <ClInclude Include="pch.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="CopyControl.cpp" />
     <ClCompile Include="dllmain.cpp" />
     <ClCompile Include="FilsysytemHooks.cpp" />
     <ClCompile Include="pch.cpp">

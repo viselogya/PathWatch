@@ -20,4 +20,14 @@ message FileSystemHookProtocol
     uint32 flags_and_attributes = 7;
     uint32 bytes_to_write = 8;
     uint64 file_offset = 9;
+    CopyBlock copy_block = 10;
+}
+
+message CopyBlock
+{
+    string destination_path = 1;
+    string rule_id = 2;
+    string rule_name = 3;
+    uint64 policy_revision = 4;
+    int64 attempted_at_unix_ms = 5;
 }

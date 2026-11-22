@@ -17,6 +17,13 @@
 #include <Windows.h>
 
 // stl
+#include <algorithm>
+#include <cstdint>
+#include <cwctype>
+#include <optional>
+#include <stdexcept>
+#include <utility>
+#include <vector>
 #include <string>
 #include <string_view>
 #include <memory>
@@ -25,6 +32,9 @@
 #include <filesystem>
 
 #include "../ProcessMonitor/ProcessInfo.hpp"
+
+#include <httplib.h>
+#include <nlohmann/json.hpp>
 
 // spdlog
 #include <spdlog/spdlog.h>

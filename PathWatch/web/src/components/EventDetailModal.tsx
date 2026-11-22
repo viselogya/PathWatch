@@ -29,13 +29,21 @@ export function EventDetailModal({ event: ev, onClose }: Props) {
         <div className="modal-body">
           <Row label="Received at" value={ev.receivedAt} />
           <Row label="Source" value={ev.agentInstanceId} mono />
-          <Row label="Operation" value={ev.operationName} />
-          <Row label="File path" value={ev.filePath} mono />
+          <Row label="Operation" value={ev.copyBlock ? "Копирование заблокировано" : ev.operationName} />
+          <Row label={ev.copyBlock ? "Исходный файл" : "File path"} value={ev.filePath} mono />
+          {ev.copyBlock && <>
+            <Row label="Путь назначения" value={ev.copyBlock.destinationPath} mono />
+            <Row label="Время попытки" value={new Date(ev.copyBlock.attemptedAt).toLocaleString()} />
+            <Row label="Правило" value={ev.copyBlock.ruleName} />
+            <Row label="ID правила" value={ev.copyBlock.ruleId} mono />
+            <Row label="Ревизия политики" value={ev.copyBlock.policyRevision} />
+          </>}
           <Row label="Process name" value={ev.processName} mono />
           <Row label="Process path" value={ev.processPath} mono />
           <Row label="PID" value={String(ev.pid)} />
           <Row label="Architecture" value={ev.architectureName} />
 
+          {!ev.copyBlock && <>
           <div className="modal-divider" />
 
           <Row label="Desired access" value={hex(ev.desiredAccess)} mono />
@@ -44,6 +52,7 @@ export function EventDetailModal({ event: ev, onClose }: Props) {
           <Row label="Flags & attributes" value={hex(ev.flagsAndAttributes)} mono />
           <Row label="Bytes to write" value={String(ev.bytesToWrite)} />
           <Row label="File offset" value={ev.fileOffset} />
+          </>}
         </div>
       </div>
     </div>

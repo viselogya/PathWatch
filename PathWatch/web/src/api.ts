@@ -1,4 +1,4 @@
-import type { EventsPageResponse, MonitoringPolicy } from "./types";
+import type { AgentPolicyStatus, CopyRuleDraft, EventsPageResponse, MonitoringPolicy } from "./types";
 import { PAGE_SIZE } from "./types";
 
 const BASE = import.meta.env.VITE_API_URL ?? "";
@@ -54,7 +54,7 @@ export async function fetchSources(): Promise<string[]> {
 
 function normalizePolicy(raw: unknown): MonitoringPolicy {
   if (!raw || typeof raw !== "object") {
-    return { revision: 0, target_processes: [] };
+    return { revision: 0, target_processes: [], copy_rules: [] };
   }
   const o = raw as Record<string, unknown>;
   const rev = typeof o.revision === "number" ? o.revision : 0;
@@ -62,7 +62,8 @@ function normalizePolicy(raw: unknown): MonitoringPolicy {
   const target_processes = Array.isArray(tp)
     ? tp.filter((x): x is string => typeof x === "string")
     : [];
-  return { revision: rev, target_processes };
+  const copy_rules = Array.isArray(o.copy_rules) ? o.copy_rules : [];
+  return { revision: rev, target_processes, copy_rules };
 }
 
 export async function fetchPolicy(): Promise<MonitoringPolicy> {
@@ -79,6 +80,27 @@ export async function savePolicy(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ target_processes }),
   });
-  if (!res.ok) throw new Error(`PUT /api/v1/policy → ${res.status}`);
+  if (!res.ok) throw await policyError(res);
   return normalizePolicy(await res.json());
+}
+
+async function policyError(response: Response): Promise<Error> {
+  const data = await response.json().catch(() => undefined);
+  return new Error(data?.error ?? 'Ошибка сохранения (' + response.status + ')');
+}
+
+export async function saveCopyRules(rules: CopyRuleDraft[], expectedRevision: number): Promise<MonitoringPolicy> {
+  const res = await fetch(BASE + "/api/v1/copy-rules", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ copy_rules: rules, expected_revision: expectedRevision }),
+  });
+  if (!res.ok) throw await policyError(res);
+  return normalizePolicy(await res.json());
+}
+
+export async function fetchPolicyStatus(): Promise<AgentPolicyStatus[]> {
+  const res = await fetch(BASE + "/api/v1/policy-status", { cache: "no-store" });
+  if (!res.ok) throw new Error("Не удалось загрузить статус политики");
+  return res.json();
 }

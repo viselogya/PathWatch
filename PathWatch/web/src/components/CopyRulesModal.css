@@ -1,0 +1,28 @@
+.copy-rules-card { width: min(830px, 94vw); }
+.copy-rule-list { padding: 0; margin: 0 0 1rem; list-style: none; }
+.copy-rule {
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1rem;
+  justify-content: space-between;
+  align-items: center;
+}
+.copy-rule .policy-modal-help { margin: 0.3rem 0 0; }
+.copy-rule-path { font-family: var(--font-mono); overflow-wrap: anywhere; }
+.copy-rule-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.copy-rule-form { display: grid; gap: 0.7rem; }
+.copy-rule-form label { display: grid; gap: 0.3rem; }
+.copy-rule-form input, .copy-rule-form select {
+  width: 100%;
+  padding: 0.45rem 0.55rem;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+}
+.copy-policy-status { margin-top: 1rem; border-top: 1px solid var(--border); }
+.copy-policy-status h3 { font-size: 0.95rem; }
+.copy-policy-agent { display: grid; gap: 0.25rem; margin: 0.6rem 0; overflow-wrap: anywhere; }

@@ -45,6 +45,7 @@ export function Toolbar({
           <option value="all">All</option>
           <option value="create">Create</option>
           <option value="write">Write</option>
+          <option value="copyblocked">Заблокировано</option>
         </select>
       </label>
 

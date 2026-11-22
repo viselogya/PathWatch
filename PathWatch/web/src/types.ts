@@ -16,6 +16,13 @@ export interface FileEvent {
   flagsAndAttributes: number;
   bytesToWrite: number;
   fileOffset: string;
+  copyBlock?: {
+    destinationPath: string;
+    ruleId: string;
+    ruleName: string;
+    policyRevision: string;
+    attemptedAt: string;
+  };
 }
 
 export const PAGE_SIZE = 50;
@@ -31,4 +38,24 @@ export interface EventsPageResponse {
 export interface MonitoringPolicy {
   revision: number;
   target_processes: string[];
+  copy_rules: CopyRule[];
+}
+
+export interface CopyRuleDraft {
+  id?: string;
+  name: string;
+  process: string;
+  source_folder: string;
+  destination: "removable";
+  enabled: boolean;
+}
+
+export interface CopyRule extends CopyRuleDraft {
+  id: string;
+}
+
+export interface AgentPolicyStatus {
+  agent_id: string;
+  seen_at: number;
+  processes: { pid: number; process: string; revision: number | null }[];
 }

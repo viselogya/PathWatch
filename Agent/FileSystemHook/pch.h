@@ -10,6 +10,16 @@
 #include <Windows.h>
 
 // stl
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <cstdint>
+#include <cwctype>
+#include <deque>
+#include <functional>
+#include <optional>
+#include <stdexcept>
 #include <filesystem>
 #include <string>
 #include <string_view>
@@ -23,3 +33,4 @@
 
 // MinHook
 #include <MinHook.h>
+#include <nlohmann/json.hpp>

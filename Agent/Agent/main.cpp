@@ -8,9 +8,6 @@
 #include "Agent.h"
 #include "AgentConfig.hpp"
 
-#include <cstdio>
-#include <filesystem>
-
 namespace {
 
 std::filesystem::path GetExecutableDirectory()

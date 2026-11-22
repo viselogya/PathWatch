@@ -1,120 +1,125 @@
-/**
- * @file HookPolicyBroadcaster.cpp
- * @brief Сериализация политики в бинарный кадр и рассылка по активным pipe-соединениям.
- * @project Agent
- */
-
 #include "pch.h"
 #include "HookPolicyBroadcaster.hpp"
 
-#include "../CommunicationWithFileSystemHook/PathUtf8.hpp"
-#include "../MonitoringPolicy/MonitoringPolicySnapshot.hpp"
-#include "../NamedPipeCommunication/PipeServer.h"
-#include "../NamedPipeCommunication/PipeConnection.h"
+#include "../MonitoringPolicy/CopyPolicyWire.hpp"
+#include "../NamedPipeCommunication/PolicyPipe.hpp"
 
-#include <cstring>
+using namespace ipc::policy;
 
-HookPolicyBroadcaster::HookPolicyBroadcaster(const std::string& pipeName)
-	: m_server(std::make_unique<ipc::transport::PipeServer>(
-		pipeName,
-		std::bind_front(&HookPolicyBroadcaster::OnHookConnected, this)))
+namespace {
+
+std::string ProcessName(ULONG pid)
+{
+    const Handle process(::OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid));
+    if (!process)
+        return {};
+    wchar_t path[32768];
+    DWORD length = ARRAYSIZE(path);
+    if (!::QueryFullProcessImageNameW(process.Get(), 0, path, &length))
+        return {};
+    const auto name = std::filesystem::path(std::wstring_view(path, length)).filename().wstring();
+    return ipc::pathutf8::WideToUtf8(agent::policy::LowerName(name));
+}
+
+} // namespace
+
+HookPolicyBroadcaster::HookPolicyBroadcaster(const std::string& pipeName) : m_pipeName(pipeName)
 {
 }
 
 HookPolicyBroadcaster::~HookPolicyBroadcaster()
 {
-	Stop();
+    Stop();
 }
 
 void HookPolicyBroadcaster::Start()
 {
-	m_server->Start();
+    if (!m_thread.joinable())
+        m_thread = std::jthread([this](std::stop_token stop) { Run(stop); });
 }
 
 void HookPolicyBroadcaster::Stop() noexcept
 {
-	m_server->Stop();
-
-	std::scoped_lock lock(m_connectionsMutex);
-	m_connections.clear();
+    m_thread.request_stop();
+    if (m_thread.joinable())
+        m_thread.join();
 }
 
 void HookPolicyBroadcaster::Push(std::shared_ptr<const agent::policy::MonitoringPolicySnapshot> policy)
 {
-	if (policy == nullptr)
-	{
-		return;
-	}
-
-	{
-		std::scoped_lock lock(m_policyMutex);
-		m_lastPolicy = policy;
-	}
-
-	const auto frame = Serialize(*policy);
-
-	std::scoped_lock lock(m_connectionsMutex);
-	std::erase_if(m_connections, [](const auto& c) { return c->IsAlive() == false; });
-
-	for (auto& conn : m_connections)
-	{
-		conn->SendFramed(frame.data(), frame.size());
-	}
+    std::scoped_lock lock(m_mutex);
+    m_lastPolicy = std::move(policy);
 }
 
-void HookPolicyBroadcaster::OnHookConnected(std::shared_ptr<ipc::transport::PipeConnection> connection)
+std::vector<HookPolicyStatus> HookPolicyBroadcaster::GetStatuses() const
 {
-	std::shared_ptr<const agent::policy::MonitoringPolicySnapshot> snap;
-
-	{
-		std::scoped_lock lock(m_policyMutex);
-		snap = m_lastPolicy;
-	}
-
-	if (snap != nullptr)
-	{
-		const auto frame = Serialize(*snap);
-		connection->SendFramed(frame.data(), frame.size());
-	}
-
-	{
-		std::scoped_lock lock(m_connectionsMutex);
-		m_connections.push_back(std::move(connection));
-	}
+    std::scoped_lock lock(m_mutex);
+    std::vector<HookPolicyStatus> statuses;
+    const auto cutoff = std::chrono::steady_clock::now() - std::chrono::seconds(4);
+    for (const auto& [pid, observation] : m_observations)
+    {
+        if (observation.seenAt >= cutoff)
+            statuses.push_back(observation.status);
+    }
+    return statuses;
 }
 
-std::vector<uint8_t> HookPolicyBroadcaster::Serialize(const agent::policy::MonitoringPolicySnapshot& snap)
+void HookPolicyBroadcaster::Run(std::stop_token stop)
 {
-	// Формат кадра (LE): revision, count, для каждого имени — длина UTF-8 и байты без NUL.
+    using agent::policy::CopyPolicyVersion;
+    while (!stop.stop_requested())
+    {
+        const Handle pipe(::CreateNamedPipeA(m_pipeName.c_str(), PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED,
+            PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
+            1, 8192, 8192, 0, nullptr));
+        if (!pipe)
+        {
+            spdlog::warn("Policy pipe unavailable: {}", ::GetLastError());
+            std::this_thread::sleep_for(std::chrono::milliseconds(300));
+            continue;
+        }
+        if (!Connect(pipe.Get()) || stop.stop_requested())
+            continue;
 
-	std::vector<std::string> utf8Names;
-	utf8Names.reserve(snap.targetProcessNames.size());
-	size_t totalBytes = sizeof(uint64_t) + sizeof(uint32_t);
+        try
+        {
+            ULONG pid = 0;
+            std::string frame;
+            if (!::GetNamedPipeClientProcessId(pipe.Get(), &pid) || !Receive(pipe.Get(), frame))
+                continue;
+            const auto request = nlohmann::json::parse(frame);
+            if (request.at("version") != CopyPolicyVersion)
+                continue;
+            std::optional<uint64_t> revision;
+            if (!request.at("revision").is_null())
+            {
+                if (!request.at("revision").is_number_unsigned())
+                    continue;
+                revision = request.at("revision").get<uint64_t>();
+            }
+            const auto process = ProcessName(pid);
+            std::shared_ptr<const agent::policy::MonitoringPolicySnapshot> snapshot;
+            {
+                std::scoped_lock lock(m_mutex);
+                snapshot = m_lastPolicy;
+                const auto now = std::chrono::steady_clock::now();
+                std::erase_if(m_observations, [now](const auto& entry) {
+                    return now - entry.second.seenAt > std::chrono::seconds(15);
+                });
+                if (!process.empty())
+                    m_observations[pid] = {{pid, process, revision}, now};
+            }
+            auto response = nlohmann::json{{"version", CopyPolicyVersion}, {"snapshot", nullptr}};
+            if (snapshot && (!revision || *revision < snapshot->revision))
+                response["snapshot"] = agent::policy::EncodePolicy(*snapshot);
 
-	for (const auto& wname : snap.targetProcessNames)
-	{
-		auto& u = utf8Names.emplace_back(ipc::pathutf8::WideToUtf8(wname));
-		totalBytes += sizeof(uint32_t) + u.size();
-	}
-
-	std::vector<uint8_t> buf(totalBytes);
-	uint8_t* p = buf.data();
-
-	std::memcpy(p, &snap.revision, sizeof(snap.revision));
-	p += sizeof(snap.revision);
-
-	uint32_t count = static_cast<uint32_t>(utf8Names.size());
-	std::memcpy(p, &count, sizeof(count));
-	p += sizeof(count);
-
-	for (const auto& name : utf8Names)
-	{
-		uint32_t len = static_cast<uint32_t>(name.size());
-		std::memcpy(p, &len, sizeof(len));
-		p += sizeof(len);
-		std::memcpy(p, name.data(), len);
-		p += len;
-	}
-
-	return buf;
+            // Keep the pipe open until the client has read the entire reply.
+            if (Send(pipe.Get(), response.dump()))
+                Receive(pipe.Get(), frame);
+        }
+        catch (const std::exception& ex)
+        {
+            spdlog::debug("Policy pipe request rejected: {}", ex.what());
+        }
+    }
 }

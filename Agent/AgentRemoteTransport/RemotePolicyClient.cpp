@@ -9,11 +9,7 @@
 
 #include "PolicyConfig.hpp"
 
-#include "../CommunicationWithFileSystemHook/PathUtf8.hpp"
-#include "../MonitoringPolicy/MonitoringPolicySnapshot.hpp"
-
-#include <httplib.h>
-#include <nlohmann/json.hpp>
+#include "../MonitoringPolicy/CopyPolicyWire.hpp"
 
 namespace agent::remote {
 
@@ -69,27 +65,8 @@ std::unique_ptr<const agent::policy::MonitoringPolicySnapshot> RemotePolicyClien
 			return nullptr;
 		}
 
-		auto j = nlohmann::json::parse(res->body);
-
-		auto snap = std::make_unique<agent::policy::MonitoringPolicySnapshot>();
-		snap->revision = j.value("revision", uint64_t{0});
-
-		if (j.contains("target_processes") && j["target_processes"].is_array())
-		{
-			for (const auto& item : j["target_processes"])
-			{
-				if (item.is_string() == false)
-				{
-					continue;
-				}
-
-				std::wstring name = ipc::pathutf8::Utf8ToWide(item.get<std::string>());
-				std::transform(name.begin(), name.end(), name.begin(), ::towlower);
-				snap->targetProcessNames.push_back(std::move(name));
-			}
-		}
-
-		return snap;
+		return std::make_unique<agent::policy::MonitoringPolicySnapshot>(
+			agent::policy::DecodePolicy(nlohmann::json::parse(res->body)));
 	}
 	catch (const std::exception& ex)
 	{
@@ -102,6 +79,20 @@ std::unique_ptr<const agent::policy::MonitoringPolicySnapshot> RemotePolicyClien
 		spdlog::warn("RemotePolicyClient: unknown exception");
 
 		return nullptr;
+	}
+}
+
+void RemotePolicyClient::ReportStatus(std::string_view json) noexcept
+{
+	try
+	{
+		std::lock_guard lock(m_impl->m_mutex);
+		if (m_impl->m_client)
+			m_impl->m_client->Post("/api/v1/policy-status", std::string(json), "application/json");
+	}
+	catch (...)
+	{
+		spdlog::debug("RemotePolicyClient: could not report policy status");
 	}
 }
 

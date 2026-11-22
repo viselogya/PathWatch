@@ -7,6 +7,7 @@
 #include "pch.h"
 #include "FileSysytemHooks.h"
 #include "HooksDefs.hpp"
+#include "CopyControl.hpp"
 
 #include "../NamedPipeCommunication/PipeConnection.h"
 #include "../NamedPipeCommunication/PipeClient.h"
@@ -17,9 +18,28 @@
 
 CreateFileWSign originalCreateFileW = nullptr;
 WriteFileSign originalWriteFile = nullptr;
+static decltype(&::CopyFileW) originalCopyFileW = nullptr;
 
 std::unique_ptr<CommunicationWithAgent> g_communicationWithAgent;
 static thread_local bool g_inHook = false;
+
+BOOL WINAPI CopyFileWHook(LPCWSTR source, LPCWSTR destination, BOOL failIfExists)
+{
+	const DWORD savedError = ::GetLastError();
+	if (!g_inHook)
+	{
+		g_inHook = true;
+		const bool blocked = copy_control::ShouldBlock(source, destination);
+		g_inHook = false;
+		if (blocked)
+		{
+			::SetLastError(ERROR_ACCESS_DENIED);
+			return FALSE;
+		}
+	}
+	::SetLastError(savedError);
+	return originalCopyFileW(source, destination, failIfExists);
+}
 
 namespace {
 
@@ -266,13 +286,18 @@ void InstallHooks()
 	{
 	}
 
+	const bool copyHookRegistered = MH_CreateHookApi(L"kernel32", "CopyFileW", &CopyFileWHook,
+		reinterpret_cast<LPVOID*>(&originalCopyFileW)) == MH_OK;
+	if (!copyHookRegistered)
+	{
+		::OutputDebugStringA("[FileSystemHook] Failed to register CopyFileW\n");
+	}
+
 	if (MH_EnableHook(MH_ALL_HOOKS) != MH_OK)
 	{
+		::OutputDebugStringA("[FileSystemHook] Failed to enable hooks\n");
+		return;
 	}
-}
-
-void UninstallHooks()
-{
-	MH_DisableHook(MH_ALL_HOOKS);
-	MH_Uninitialize();
+	if (copyHookRegistered)
+		copy_control::Start();
 }

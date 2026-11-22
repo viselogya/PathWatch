@@ -6,10 +6,21 @@
 
 #pragma once
 
+
 enum class FileOpeationType
 {
 	Create,
-	Write
+	Write,
+	CopyBlocked
+};
+
+struct CopyBlockInfo
+{
+	std::filesystem::path destination;
+	std::string ruleId;
+	std::string ruleName;
+	uint64_t policyRevision;
+	int64_t attemptedAtUnixMs;
 };
 
 /**
@@ -28,4 +39,5 @@ struct FileOperationStruct
 
 	uint32_t bytesToWrite = 0;
 	uint64_t fileOffset = 0;
+	std::optional<CopyBlockInfo> copyBlock;
 };

@@ -9,10 +9,6 @@
 
 #include "../CommunicationWithFileSystemHook/PathUtf8.hpp"
 
-#include <nlohmann/json.hpp>
-
-#include <fstream>
-#include <sstream>
 
 namespace {
 

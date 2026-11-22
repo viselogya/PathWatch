@@ -364,6 +364,7 @@ FodyWeavers.xsd
 
 # PathWatch — build output, tool caches, secrets (sources + lockfiles stay tracked)
 PathWatch/server/dist/
+PathWatch/server/data/
 PathWatch/web/dist/
 PathWatch/**/.vite/
 PathWatch/**/.eslintcache
@@ -373,6 +374,14 @@ PathWatch/**/.turbo/
 PathWatch/**/.env
 PathWatch/**/.env.*
 PathWatch/**/.env.local
+
+# Generated Protocol Buffers code
+/Agent/AgentRemoteTransport/generated/*.pb.cc
+/Agent/AgentRemoteTransport/generated/*.pb.h
+/Agent/CommunicationWithFileSystemHook/generated/*.pb.cc
+/Agent/CommunicationWithFileSystemHook/generated/*.pb.h
+/PathWatch/server/src/generated/proto.js
+/PathWatch/server/src/generated/proto.d.ts
 
 # Local scripts at repo root (packaging, personal helpers)
 /scripts/

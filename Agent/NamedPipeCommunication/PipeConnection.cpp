@@ -7,8 +7,6 @@
 #include "pch.h"
 #include "PipeConnection.h"
 
-#include <cstdio>
-
 namespace ipc::transport {
 
 PipeConnection::PipeConnection(HANDLE pipe)
