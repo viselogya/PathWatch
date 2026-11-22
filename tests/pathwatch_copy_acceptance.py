@@ -153,8 +153,9 @@ def accept(usb_root, root, verify_browser):
     def blocked_events():
         return api("/api/events?operation=copyblocked&pageSize=200")["items"]
 
-    def check_block(source, destination, rule, revision, previous_hash=None):
-        assert copier.call(source, destination)[0] == 5, (source, destination)
+    def check_block(source, destination, rule, revision, previous_hash=None, *, command="", error=5):
+        result, _ = copier.call(f"{command}{source}", destination)
+        assert (result != 0 if error is None else result == error), (command, source, destination, result)
         assert (not destination.exists()) if previous_hash is None else sha(destination) == previous_hash
         matching = wait_for(lambda: [ev for ev in blocked_events()
                             if ev["copyBlock"]["destinationPath"] == str(destination)])
@@ -260,6 +261,22 @@ def accept(usb_root, root, verify_browser):
         check_copy(ordinary, usb_root / "ordinary.txt")
         check_copy(similar, usb_root / "similar.txt")
         check_copy(protected, root / "local.txt")
+
+        for command, api_name, error in ((":copyex:", "CopyFileExW", 5),
+                                         (":copy2:", "CopyFile2", 0x80070005)):
+            check_block(protected, usb_root / f"{api_name}-blocked.txt", primary, revision,
+                        command=command, error=error)
+            destination = usb_root / f"{api_name}-allowed.txt"
+            assert copier.call(f"{command}{ordinary}", destination)[0] == 0
+            assert sha(destination) == sha(ordinary)
+            print("PASS return value and allowed copy for", api_name, flush=True)
+
+        shell_destination = usb_root / "shell-allowed.txt"
+        assert copier.call(f":shell:{ordinary}", shell_destination)[0] == 0
+        assert sha(shell_destination) == sha(ordinary)
+        check_block(protected, usb_root / "shell-blocked.txt", primary, revision,
+                    command=":shell:", error=None)
+        print("PASS Windows Shell IFileOperation", flush=True)
 
         with alternate_letter(usb_root) as alias:
             if alias:

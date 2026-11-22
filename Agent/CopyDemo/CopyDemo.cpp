@@ -1,5 +1,8 @@
 #include "pch.h"
 
+#include <shobjidl.h>
+#include <wrl/client.h>
+
 namespace {
 
 constexpr int kCopy = 100;
@@ -7,14 +10,28 @@ HWND sourceEdit;
 HWND destinationEdit;
 HWND resultLabel;
 
-DWORD Copy(const std::wstring& source, const std::wstring& destination)
+enum class CopyApi { Basic, Extended, Modern };
+
+DWORD Copy(const std::wstring& source, const std::wstring& destination, CopyApi api = CopyApi::Basic)
 {
     if (!std::filesystem::path(source).is_absolute() ||
         !std::filesystem::path(destination).is_absolute())
     {
         return ERROR_INVALID_PARAMETER;
     }
-    return CopyFileW(source.c_str(), destination.c_str(), FALSE) ? ERROR_SUCCESS : GetLastError();
+    switch (api)
+    {
+    case CopyApi::Extended:
+        return CopyFileExW(source.c_str(), destination.c_str(), nullptr, nullptr, nullptr, 0)
+            ? ERROR_SUCCESS : GetLastError();
+    case CopyApi::Modern:
+    {
+        const HRESULT result = CopyFile2(source.c_str(), destination.c_str(), nullptr);
+        return SUCCEEDED(result) ? ERROR_SUCCESS : static_cast<DWORD>(result);
+    }
+    default:
+        return CopyFileW(source.c_str(), destination.c_str(), FALSE) ? ERROR_SUCCESS : GetLastError();
+    }
 }
 
 DWORD WriteProbe(const std::wstring& path)
@@ -29,6 +46,37 @@ DWORD WriteProbe(const std::wstring& path)
         ? ERROR_SUCCESS : GetLastError();
     CloseHandle(file);
     return result;
+}
+
+HRESULT ShellCopy(const std::wstring& source, const std::filesystem::path& destination)
+{
+    using Microsoft::WRL::ComPtr;
+    ComPtr<IFileOperation> operation;
+    auto result = CoCreateInstance(CLSID_FileOperation, nullptr, CLSCTX_INPROC_SERVER,
+        IID_PPV_ARGS(&operation));
+    if (FAILED(result))
+        return result;
+    result = operation->SetOperationFlags(FOF_NO_UI | FOFX_EARLYFAILURE);
+    if (FAILED(result))
+        return result;
+
+    ComPtr<IShellItem> item;
+    result = SHCreateItemFromParsingName(source.c_str(), nullptr, IID_PPV_ARGS(&item));
+    if (FAILED(result))
+        return result;
+    ComPtr<IShellItem> folder;
+    result = SHCreateItemFromParsingName(destination.parent_path().c_str(), nullptr, IID_PPV_ARGS(&folder));
+    if (FAILED(result))
+        return result;
+    result = operation->CopyItem(item.Get(), folder.Get(), destination.filename().c_str(), nullptr);
+    if (FAILED(result))
+        return result;
+    result = operation->PerformOperations();
+    if (FAILED(result))
+        return result;
+    BOOL aborted = FALSE;
+    result = operation->GetAnyOperationsAborted(&aborted);
+    return SUCCEEDED(result) && aborted ? HRESULT_FROM_WIN32(ERROR_CANCELLED) : result;
 }
 
 std::wstring ReadEdit(HWND edit)
@@ -91,6 +139,7 @@ int wmain(int argc, wchar_t** argv)
 {
     if (argc == 2 && std::wstring_view(argv[1]) == L"--stdio")
     {
+        const auto com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
         // UTF-16 Win32 paths are transported as UTF-8 lines through a redirected console.
         std::string source;
         std::string destination;
@@ -111,13 +160,25 @@ int wmain(int argc, wchar_t** argv)
             LARGE_INTEGER start{}, end{};
             QueryPerformanceCounter(&start);
             const auto target = wide(destination);
-            const DWORD error = source == ":write" ? WriteProbe(target) : Copy(wide(source), target);
+            DWORD error;
+            if (source == ":write")
+                error = WriteProbe(target);
+            else if (source.starts_with(":copyex:"))
+                error = Copy(wide(source.substr(8)), target, CopyApi::Extended);
+            else if (source.starts_with(":copy2:"))
+                error = Copy(wide(source.substr(7)), target, CopyApi::Modern);
+            else if (source.starts_with(":shell:"))
+                error = static_cast<DWORD>(FAILED(com) ? com : ShellCopy(wide(source.substr(7)), target));
+            else
+                error = Copy(wide(source), target);
             QueryPerformanceCounter(&end);
             LARGE_INTEGER frequency{};
             QueryPerformanceFrequency(&frequency);
             const auto micros = (end.QuadPart - start.QuadPart) * 1000000 / frequency.QuadPart;
             std::cout << error << ' ' << micros << std::endl;
         }
+        if (SUCCEEDED(com))
+            CoUninitialize();
         return 0;
     }
 
