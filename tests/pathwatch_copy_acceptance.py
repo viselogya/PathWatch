@@ -21,6 +21,8 @@ from urllib.request import Request, urlopen
 REPO = Path(__file__).resolve().parents[1]
 BUILD = REPO / "Agent" / "x64" / "Release"
 DEMO = REPO / "Agent" / "CopyDemo" / "x64" / "Release" / "CopyDemo.exe"
+ERROR_WRITE_PROTECT = 19
+HRESULT_WRITE_PROTECT = 0x80070000 | ERROR_WRITE_PROTECT
 
 
 def wait_for(check, timeout=22):
@@ -153,9 +155,10 @@ def accept(usb_root, root, verify_browser):
     def blocked_events():
         return api("/api/events?operation=copyblocked&pageSize=200")["items"]
 
-    def check_block(source, destination, rule, revision, previous_hash=None, *, command="", error=5):
+    def check_block(source, destination, rule, revision, previous_hash=None, *, command="",
+                    error=ERROR_WRITE_PROTECT):
         result, _ = copier.call(f"{command}{source}", destination)
-        assert (result != 0 if error is None else result == error), (command, source, destination, result)
+        assert result == error, (command, source, destination, result)
         assert (not destination.exists()) if previous_hash is None else sha(destination) == previous_hash
         matching = wait_for(lambda: [ev for ev in blocked_events()
                             if ev["copyBlock"]["destinationPath"] == str(destination)])
@@ -262,8 +265,8 @@ def accept(usb_root, root, verify_browser):
         check_copy(similar, usb_root / "similar.txt")
         check_copy(protected, root / "local.txt")
 
-        for command, api_name, error in ((":copyex:", "CopyFileExW", 5),
-                                         (":copy2:", "CopyFile2", 0x80070005)):
+        for command, api_name, error in ((":copyex:", "CopyFileExW", ERROR_WRITE_PROTECT),
+                                         (":copy2:", "CopyFile2", HRESULT_WRITE_PROTECT)):
             check_block(protected, usb_root / f"{api_name}-blocked.txt", primary, revision,
                         command=command, error=error)
             destination = usb_root / f"{api_name}-allowed.txt"
@@ -275,7 +278,7 @@ def accept(usb_root, root, verify_browser):
         assert copier.call(f":shell:{ordinary}", shell_destination)[0] == 0
         assert sha(shell_destination) == sha(ordinary)
         check_block(protected, usb_root / "shell-blocked.txt", primary, revision,
-                    command=":shell:", error=None)
+                    command=":shell:", error=HRESULT_WRITE_PROTECT)
         print("PASS Windows Shell IFileOperation", flush=True)
 
         with alternate_letter(usb_root) as alias:
@@ -318,7 +321,7 @@ def accept(usb_root, root, verify_browser):
         stop(agent)
         agent = None
         offline = usb_root / "agent-offline.txt"
-        assert copier.call(protected, offline)[0] == 5 and not offline.exists()
+        assert copier.call(protected, offline)[0] == ERROR_WRITE_PROTECT and not offline.exists()
         wait_for(lambda: not api("/api/v1/policy-status"), timeout=20)
         print("PASS failover retains rule; stale confirmation expired", flush=True)
         agent = start_agent()
@@ -328,7 +331,7 @@ def accept(usb_root, root, verify_browser):
         stop(server)
         server = None
         offline = usb_root / "server-offline.txt"
-        assert copier.call(protected, offline)[0] == 5 and not offline.exists()
+        assert copier.call(protected, offline)[0] == ERROR_WRITE_PROTECT and not offline.exists()
         server = start_server()
         assert wait_for(policy) == active
         wait_for(lambda: confirmed(revision))

@@ -53,7 +53,7 @@ BOOL WINAPI BasepCopyFileExWHook(LPCWSTR source, LPCWSTR destination, void* prog
 {
 	if (BlockCopy(source, destination))
 	{
-		::SetLastError(ERROR_ACCESS_DENIED);
+		::SetLastError(ERROR_WRITE_PROTECT);
 		return FALSE;
 	}
 	return originalBasepCopyFileExW(source, destination, progressContext, callbackData, cancel,
@@ -66,7 +66,7 @@ BOOL WINAPI CopyFileWHook(LPCWSTR source, LPCWSTR destination, BOOL failIfExists
 {
 	if (BlockCopy(source, destination))
 	{
-		::SetLastError(ERROR_ACCESS_DENIED);
+		::SetLastError(ERROR_WRITE_PROTECT);
 		return FALSE;
 	}
 	return originalCopyFileW(source, destination, failIfExists);
@@ -77,7 +77,7 @@ BOOL WINAPI CopyFileExWHook(LPCWSTR source, LPCWSTR destination, LPPROGRESS_ROUT
 {
 	if (BlockCopy(source, destination))
 	{
-		::SetLastError(ERROR_ACCESS_DENIED);
+		::SetLastError(ERROR_WRITE_PROTECT);
 		return FALSE;
 	}
 	return originalCopyFileExW(source, destination, progress, data, cancel, flags);
@@ -86,7 +86,7 @@ BOOL WINAPI CopyFileExWHook(LPCWSTR source, LPCWSTR destination, LPPROGRESS_ROUT
 HRESULT WINAPI CopyFile2Hook(PCWSTR source, PCWSTR destination, COPYFILE2_EXTENDED_PARAMETERS* parameters)
 {
 	if (BlockCopy(source, destination))
-		return HRESULT_FROM_WIN32(ERROR_ACCESS_DENIED);
+		return HRESULT_FROM_WIN32(ERROR_WRITE_PROTECT);
 	return originalCopyFile2(source, destination, parameters);
 }
 
