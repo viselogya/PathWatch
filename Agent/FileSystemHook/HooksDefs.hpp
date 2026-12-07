@@ -27,3 +27,6 @@ extern CreateFileWSign originalCreateFileW;
 
 /** @brief Адрес оригинала WriteFile после установки хука. */
 extern WriteFileSign originalWriteFile;
+
+/** @brief Блокирует повторный вход в хуки во время обработки операции. */
+extern thread_local bool g_inHook;

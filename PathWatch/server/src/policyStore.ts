@@ -36,26 +36,50 @@ function validateTargets(input: unknown): string[] {
 }
 
 function validateRules(input: unknown, targets: string[], previous: CopyRule[] | null): CopyRule[] {
-  if (!Array.isArray(input)) throw new PolicyError("Ожидается список правил");
+  if (!Array.isArray(input)) {
+    throw new PolicyError("Ожидается список правил");
+  }
+
   const ids = new Set<string>();
   return input.map((rule: Partial<CopyRule> | null) => {
-    if (!rule || typeof rule.name !== "string" || !rule.name.trim() || rule.name.length > 120 ||
-        typeof rule.process !== "string" || typeof rule.source_folder !== "string" ||
-        !/^[a-z]:[\\/][^:*?"<>|\x00-\x1f]*$/i.test(rule.source_folder.trim()) ||
-        rule.destination !== "removable" || typeof rule.enabled !== "boolean") {
+    if (
+      !rule ||
+      typeof rule.name !== "string" ||
+      !rule.name.trim() ||
+      rule.name.length > 120 ||
+      typeof rule.process !== "string" ||
+      typeof rule.source_folder !== "string" ||
+      !/^[a-z]:[\\/][^:*?"<>|\x00-\x1f]*$/i.test(rule.source_folder.trim()) ||
+      rule.destination !== "removable" ||
+      typeof rule.enabled !== "boolean"
+    ) {
       throw new PolicyError("Проверьте название, приложение и абсолютный путь к локальной папке");
     }
+
     const processName = rule.process.trim().toLowerCase();
-    if (!targets.includes(processName)) throw new PolicyError("Приложение должно быть в списке целей");
+    if (!targets.includes(processName)) {
+      throw new PolicyError("Приложение должно быть в списке целей");
+    }
+
     const id = previous && rule.id === undefined ? randomUUID() : rule.id;
-    if (typeof id !== "string" || !id || ids.has(id) ||
-        (previous && rule.id !== undefined && !previous.some((existing) => existing.id === id))) {
+    if (
+      typeof id !== "string" ||
+      !id ||
+      ids.has(id) ||
+      (previous && rule.id !== undefined && !previous.some((existing) => existing.id === id))
+    ) {
       throw new PolicyError("Некорректный идентификатор правила");
     }
+
     ids.add(id);
-    return { id, name: rule.name.trim(), process: processName,
+    return {
+      id,
+      name: rule.name.trim(),
+      process: processName,
       source_folder: rule.source_folder.trim().replaceAll("/", "\\"),
-      destination: "removable", enabled: rule.enabled };
+      destination: "removable",
+      enabled: rule.enabled,
+    };
   });
 }
 
@@ -66,8 +90,11 @@ function loadPolicy(): Policy {
       throw new Error("Invalid stored policy revision");
     }
     const targets = validateTargets(data.target_processes);
-    return { revision: data.revision, target_processes: targets,
-      copy_rules: validateRules(data.copy_rules, targets, null) };
+    return {
+      revision: data.revision,
+      target_processes: targets,
+      copy_rules: validateRules(data.copy_rules, targets, null),
+    };
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
       return { revision: 1, target_processes: [], copy_rules: [] };
@@ -79,8 +106,11 @@ function loadPolicy(): Policy {
 let policy = loadPolicy();
 
 export function getPolicy(): Policy {
-  return { revision: policy.revision, target_processes: [...policy.target_processes],
-    copy_rules: policy.copy_rules.map((rule) => ({ ...rule })) };
+  return {
+    revision: policy.revision,
+    target_processes: [...policy.target_processes],
+    copy_rules: policy.copy_rules.map((rule) => ({ ...rule })),
+  };
 }
 
 function savePolicy(targets: string[], rules: CopyRule[]): Policy {

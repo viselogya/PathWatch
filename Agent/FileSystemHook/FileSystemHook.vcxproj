@@ -161,12 +161,16 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="CopyControl.hpp" />
+    <ClInclude Include="CopyHooks.hpp" />
+    <ClInclude Include="CopyRuleMatcher.hpp" />
     <ClInclude Include="FileSysytemHooks.h" />
     <ClInclude Include="HooksDefs.hpp" />
     <ClInclude Include="pch.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="CopyControl.cpp" />
+    <ClCompile Include="CopyHooks.cpp" />
+    <ClCompile Include="CopyRuleMatcher.cpp" />
     <ClCompile Include="dllmain.cpp" />
     <ClCompile Include="FilsysytemHooks.cpp" />
     <ClCompile Include="pch.cpp">

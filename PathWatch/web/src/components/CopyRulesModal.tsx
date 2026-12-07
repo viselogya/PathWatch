@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { fetchPolicy, fetchPolicyStatus, saveCopyRules } from "../api";
 import type { AgentPolicyStatus, CopyRuleDraft, MonitoringPolicy } from "../types";
+import { CopyRuleForm } from "./CopyRuleForm";
 import "./PolicyModal.css";
 import "./CopyRulesModal.css";
 
@@ -23,7 +24,9 @@ export function CopyRulesModal({ onClose }: { onClose: () => void }) {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   useEffect(() => {
     let active = true;
@@ -38,7 +41,10 @@ export function CopyRulesModal({ onClose }: { onClose: () => void }) {
       if (active) timer = setTimeout(refresh, 2000);
     };
     void refresh();
-    return () => { active = false; clearTimeout(timer); };
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
   }, []);
 
   async function save(rules: CopyRuleDraft[]) {
@@ -56,6 +62,21 @@ export function CopyRulesModal({ onClose }: { onClose: () => void }) {
   }
 
   const rules = policy?.copy_rules ?? [];
+
+  function saveDraft() {
+    if (!draft) return;
+
+    const updatedRules = draft.id
+      ? rules.map((rule) => rule.id === draft.id ? draft : rule)
+      : [...rules, draft];
+    void save(updatedRules);
+  }
+
+  function cancelDraft() {
+    setError("");
+    setDraft(null);
+  }
+
   return (
     <div className="policy-modal-backdrop">
       <div className="policy-modal-card copy-rules-card" role="dialog" aria-modal="true"
@@ -94,29 +115,14 @@ export function CopyRulesModal({ onClose }: { onClose: () => void }) {
               ))}
             </ul>
             {draft ? (
-              <form className="copy-rule-form" onSubmit={(e) => {
-                e.preventDefault();
-                void save(draft.id
-                  ? rules.map((rule) => rule.id === draft.id ? draft : rule)
-                  : [...rules, draft]);
-              }}>
-                <label>Название<input required maxLength={120} value={draft.name}
-                  onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></label>
-                <label>Приложение<select required value={draft.process}
-                  onChange={(e) => setDraft({ ...draft, process: e.target.value })}>
-                  {policy.target_processes.map((name) => <option key={name}>{name}</option>)}
-                </select></label>
-                <label>Папка-источник<input required placeholder="D:\Конфиденциально" value={draft.source_folder}
-                  onChange={(e) => setDraft({ ...draft, source_folder: e.target.value })} /></label>
-                <label>Назначение<select value={draft.destination} disabled>
-                  <option value="removable">Съёмный накопитель</option>
-                </select></label>
-                <div className="copy-rule-actions">
-                  <button className="policy-btn policy-btn-primary" disabled={busy}>Сохранить</button>
-                  <button className="policy-btn policy-btn-secondary" type="button" disabled={busy}
-                    onClick={() => { setError(""); setDraft(null); }}>Отмена</button>
-                </div>
-              </form>
+              <CopyRuleForm
+                draft={draft}
+                targets={policy.target_processes}
+                busy={busy}
+                onChange={setDraft}
+                onSave={saveDraft}
+                onCancel={cancelDraft}
+              />
             ) : (
               <button className="policy-btn policy-btn-primary" type="button"
                 disabled={busy || !policy.target_processes.length}
