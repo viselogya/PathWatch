@@ -145,8 +145,9 @@ void PollPolicy(State& state)
         try
         {
             using namespace ipc::policy;
-            const Handle pipe(::CreateFileA(ipc::kPolicyControlPipeName, GENERIC_READ | GENERIC_WRITE,
-                0, nullptr, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, nullptr));
+            const Handle pipe(::CreateFileA(ipc::kPolicyControlPipeName, GENERIC_READ | FILE_WRITE_DATA,
+                0, nullptr, OPEN_EXISTING, FILE_FLAG_OVERLAPPED | SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION,
+                nullptr));
             if (pipe)
             {
                 const auto current = state.snapshot.load();

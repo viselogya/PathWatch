@@ -1,12 +1,52 @@
 #include "pch.h"
 #include "HookPolicyBroadcaster.hpp"
 
+#include <sddl.h>
+
 #include "../MonitoringPolicy/CopyPolicyWire.hpp"
 #include "../NamedPipeCommunication/PolicyPipe.hpp"
 
 using namespace ipc::policy;
 
 namespace {
+
+PSECURITY_DESCRIPTOR CreatePolicyPipeSecurity()
+{
+    HANDLE tokenHandle = nullptr;
+    if (!::OpenProcessToken(::GetCurrentProcess(), TOKEN_QUERY, &tokenHandle))
+    {
+        return nullptr;
+    }
+    const Handle token(tokenHandle);
+
+    alignas(TOKEN_USER) BYTE buffer[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE];
+    DWORD length = 0;
+    if (!::GetTokenInformation(token.Get(), TokenUser, buffer, sizeof(buffer), &length))
+    {
+        return nullptr;
+    }
+
+    LPWSTR sid = nullptr;
+    const auto& user = *reinterpret_cast<const TOKEN_USER*>(buffer);
+    if (!::ConvertSidToStringSidW(user.User.Sid, &sid))
+    {
+        return nullptr;
+    }
+    const std::unique_ptr<wchar_t, decltype(&::LocalFree)> userSid(sid, ::LocalFree);
+
+    // 0x0012008B grants FILE_GENERIC_READ and FILE_WRITE_DATA to this account.
+    // A medium integrity label lets its ordinary processes reach an elevated agent.
+    const std::wstring sddl = std::wstring(L"D:(A;;GA;;;SY)(A;;GA;;;BA)(A;;0x0012008B;;;") +
+        userSid.get() + L")S:(ML;;NW;;;ME)";
+    PSECURITY_DESCRIPTOR descriptor = nullptr;
+    if (!::ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.c_str(), SDDL_REVISION_1,
+        &descriptor, nullptr))
+    {
+        return nullptr;
+    }
+
+    return descriptor;
+}
 
 std::string ProcessName(ULONG pid)
 {
@@ -66,12 +106,21 @@ std::vector<HookPolicyStatus> HookPolicyBroadcaster::GetStatuses() const
 
 void HookPolicyBroadcaster::Run(std::stop_token stop)
 {
+    const std::unique_ptr<void, decltype(&::LocalFree)> security(CreatePolicyPipeSecurity(), ::LocalFree);
+    if (!security)
+    {
+        spdlog::error("Failed to configure the policy pipe security descriptor");
+        return;
+    }
+    SECURITY_ATTRIBUTES attributes{sizeof(SECURITY_ATTRIBUTES), security.get(), FALSE};
+
     using agent::policy::CopyPolicyVersion;
     while (!stop.stop_requested())
     {
-        const Handle pipe(::CreateNamedPipeA(m_pipeName.c_str(), PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED,
+        const Handle pipe(::CreateNamedPipeA(m_pipeName.c_str(),
+            PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED | FILE_FLAG_FIRST_PIPE_INSTANCE,
             PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
-            1, 8192, 8192, 0, nullptr));
+            1, 8192, 8192, 0, &attributes));
         if (!pipe)
         {
             spdlog::warn("Policy pipe unavailable: {}", ::GetLastError());
